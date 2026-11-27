@@ -1,6 +1,6 @@
 "use client";
 import { FormEvent, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "../../lib/supabase/client";
 
 export default function LoginPage() {
   const [email,setEmail]=useState(""); const [password,setPassword]=useState("");
