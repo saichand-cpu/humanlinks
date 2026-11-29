@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 
 const modules = [
+  { label: "Verification & publishing", href: "/app/review", detail: "Approve employers and publish reviewed vacancies" },
   { label: "Candidates", href: "/app/candidates", detail: "Consented candidate profiles and resume records" },
   { label: "Employers", href: "/app/employers", detail: "Verified client accounts and contacts" },
   { label: "Vacancies", href: "/app/vacancies", detail: "Job requisitions and public listings" },
