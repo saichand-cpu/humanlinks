@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "../../../lib/supabase/client";
 
@@ -26,7 +26,7 @@ export default function ModuleClient({module}:{module:string}) {
   const [busy,setBusy]=useState(false);
   const [search,setSearch]=useState("");
   const [form,setForm]=useState<Record<string,string>>({});
-  const supabase=createClient();
+  const supabase=useMemo(()=>createClient(),[]);
 
   const load=useCallback(async()=>{
     setLoading(true);setError("");
@@ -104,7 +104,7 @@ export default function ModuleClient({module}:{module:string}) {
       <div style={{background:"#fff",border:"1px solid #e3e7ec",borderRadius:12,overflowX:"auto"}}>
         {loading?<p style={{padding:24,color:"#687386"}}>Loading records…</p>:<table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
           <thead><tr>{item.labels.map(label=><th key={label} style={thStyle}>{label}</th>)}</tr></thead>
-          <tbody>{filtered.map((row,i)=><tr key={row.id??row.id===0?row.id:i}>{item.columns.map(key=><td key={key} style={tdStyle}>{key==="total"||key==="agreed_fee"?Number(row[key]??0).toLocaleString("en-IN",{style:"currency",currency:row.currency||"INR"}):String(row[key]??"—")}</td>)}</tr>)}</tbody>
+          <tbody>{filtered.map((row,i)=><tr key={row.id ?? i}>{item.columns.map(key=><td key={key} style={tdStyle}>{key==="total"||key==="agreed_fee"?Number(row[key]??0).toLocaleString("en-IN",{style:"currency",currency:row.currency||"INR"}):String(row[key]??"—")}</td>)}</tr>)}</tbody>
         </table>}
         {!loading&&filtered.length===0&&<p style={{padding:24,color:"#687386",fontSize:13}}>No records found. Add your first verified record to begin.</p>}
       </div>
@@ -131,7 +131,7 @@ export default function ModuleClient({module}:{module:string}) {
           <label style={{display:"grid",gap:6,fontSize:12,marginBottom:14}}>Workplace type<select value={form.workplace_type??"onsite"} onChange={e=>setForm(v=>({...v,workplace_type:e.target.value}))} style={inputStyle}><option value="onsite">On-site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option></select></label>
           {field("experience_min","Minimum experience (years)","number")}{field("experience_max","Maximum experience (years)","number")}{field("openings","Number of openings","number")}
         </>}
-        <button disabled={busy} style={{...primaryButton,width:"100%",marginTop:12,opacity:busy?.6:1}}>{busy?"Saving…":"Save record"}</button>
+        <button disabled={busy} style={{...primaryButton,width:"100%",marginTop:12,opacity:busy ? 0.6 : 1}}>{busy?"Saving…":"Save record"}</button>
       </form>
     </div>}
   </main>;
