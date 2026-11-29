@@ -20,6 +20,8 @@ export default function ModuleClient({module}:{module:string}) {
   const item=config[module];
   const [rows,setRows]=useState<Row[]>([]);
   const [employers,setEmployers]=useState<Row[]>([]);
+  const [submissions,setSubmissions]=useState<Row[]>([]);
+  const [placements,setPlacements]=useState<Row[]>([]);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
   const [show,setShow]=useState(false);
@@ -32,16 +34,24 @@ export default function ModuleClient({module}:{module:string}) {
     setLoading(true);setError("");
     const {data,error}=await supabase.from(item.table as any).select("*").order("created_at",{ascending:false}).limit(100);
     if(error){setError(error.message);setRows([]);}else setRows((data??[]) as Row[]);
-    if(module==="vacancies"){
+    if(["vacancies","invoices"].includes(module)){
       const result=await supabase.from("employers").select("id,company_name,status").order("company_name");
       if(!result.error)setEmployers((result.data??[]) as Row[]);
+    }
+    if(["interviews","placements"].includes(module)){
+      const result=await supabase.from("candidate_submissions").select("id,candidate_id,vacancy_id,employer_id,status,consent_id").order("submitted_at",{ascending:false}).limit(500);
+      if(!result.error)setSubmissions((result.data??[]) as Row[]);
+    }
+    if(module==="invoices"){
+      const result=await supabase.from("placements").select("id,submission_id,agreed_fee,currency,status").order("created_at",{ascending:false});
+      if(!result.error)setPlacements((result.data??[]) as Row[]);
     }
     setLoading(false);
   },[item.table,module,supabase]);
   useEffect(()=>{void load();},[load]);
 
   const filtered=rows.filter(row=>item.columns.some(key=>String(row[key]??"").toLowerCase().includes(search.toLowerCase())));
-  const canAdd=["candidates","employers","vacancies"].includes(module);
+  const canAdd=["candidates","employers","vacancies","interviews","placements","invoices"].includes(module);
 
   async function submit(e:React.FormEvent<HTMLFormElement>){
     e.preventDefault();setBusy(true);setError("");
@@ -77,6 +87,23 @@ export default function ModuleClient({module}:{module:string}) {
           openings:form.openings?Number(form.openings):1,status:"draft",created_by:user?.id
         });
         if(error)throw error;
+      }else if(module==="interviews"){
+        if(!form.submission_id||!form.scheduled_at)throw new Error("Select an application and interview date/time.");
+        const {data:{user}}=await supabase.auth.getUser();
+        const {error}=await supabase.from("interviews").insert({submission_id:form.submission_id,scheduled_at:new Date(form.scheduled_at).toISOString(),timezone:"Asia/Kolkata",mode:form.mode||"video",location_or_link:form.location_or_link||null,interviewer:form.interviewer||null,status:"scheduled",feedback:form.feedback||null,created_by:user?.id});
+        if(error)throw error;
+      }else if(module==="placements"){
+        if(!form.submission_id)throw new Error("Select the successful candidate application.");
+        const {data:{user}}=await supabase.auth.getUser();
+        const {error}=await supabase.from("placements").insert({submission_id:form.submission_id,joining_date:form.joining_date||null,agreed_fee:Number(form.agreed_fee||0),currency:form.currency||"INR",guarantee_days:Number(form.guarantee_days||0),status:form.status||"offered",notes:form.notes||null,created_by:user?.id});
+        if(error)throw error;
+      }else if(module==="invoices"){
+        if(!form.employer_id||!form.invoice_number||!form.due_date)throw new Error("Employer, invoice number and due date are required.");
+        const {data:{user}}=await supabase.auth.getUser();
+        const subtotal=Number(form.subtotal||0),tax=Number(form.tax_amount||0);
+        if(subtotal<0||tax<0)throw new Error("Invoice amounts cannot be negative.");
+        const {error}=await supabase.from("invoices").insert({employer_id:form.employer_id,placement_id:form.placement_id||null,invoice_number:form.invoice_number,issue_date:form.issue_date||new Date().toISOString().slice(0,10),due_date:form.due_date,currency:form.currency||"INR",subtotal,tax_amount:tax,total:subtotal+tax,status:"draft",notes:form.notes||null,created_by:user?.id});
+        if(error)throw error;
       }
       setShow(false);setForm({});await load();
     }catch(err){setError(err instanceof Error?err.message:"Could not save the record.");}
@@ -94,7 +121,7 @@ export default function ModuleClient({module}:{module:string}) {
       <p style={{fontSize:11,letterSpacing:2,color:"#a48751",fontWeight:700}}>RECRUITMENT WORKSPACE</p>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:16,flexWrap:"wrap"}}>
         <h1 style={{fontFamily:"Georgia,serif",fontWeight:400,fontSize:36,margin:"8px 0 20px"}}>{item.title}</h1>
-        {canAdd&&<button onClick={()=>{setError("");setShow(true)}} style={primaryButton}>+ Add {module==="candidates"?"candidate":module==="employers"?"employer":"vacancy"}</button>}
+        {canAdd&&<button onClick={()=>{setError("");setForm({});setShow(true)}} style={primaryButton}>+ Add {module==="candidates"?"candidate":module==="employers"?"employer":module==="vacancies"?"vacancy":module==="interviews"?"interview":module==="placements"?"placement":"invoice"}</button>}
       </div>
       <div style={{display:"flex",gap:10,marginBottom:16,flexWrap:"wrap"}}>
         <input placeholder={"Search "+item.title.toLowerCase()+"…"} value={search} onChange={e=>setSearch(e.target.value)} style={{...inputStyle,maxWidth:360}}/>
@@ -110,6 +137,7 @@ export default function ModuleClient({module}:{module:string}) {
       </div>
       {module==="candidates"&&<p style={{fontSize:12,color:"#687386",lineHeight:1.7,marginTop:16}}>Only add a candidate after receiving their permission to process their information for recruitment. Employer-specific permission is a separate step and is required before any profile is submitted to a client. Do not import or share scraped job-portal data.</p>}
       {module==="vacancies"&&<p style={{fontSize:12,color:"#687386",lineHeight:1.7,marginTop:16}}>New vacancies are saved as drafts. Only verified employer vacancies should be published publicly.</p>}
+      {["interviews","placements","invoices"].includes(module)&&<p style={{fontSize:12,color:"#687386",lineHeight:1.7,marginTop:16}}>Operational records are restricted by staff role. Record only candidate introductions supported by active, employer-specific consent. Invoice creation stores amounts for accounting; it does not collect payments or generate a tax-compliant invoice PDF.</p>}
     </section>
     {show&&<div style={{position:"fixed",inset:0,background:"#081526aa",display:"grid",placeItems:"center",padding:16,zIndex:20}}>
       <form onSubmit={submit} style={{background:"#fff",padding:28,borderRadius:14,width:"100%",maxWidth:560,maxHeight:"90vh",overflowY:"auto"}}>
@@ -131,6 +159,10 @@ export default function ModuleClient({module}:{module:string}) {
           <label style={{display:"grid",gap:6,fontSize:12,marginBottom:14}}>Workplace type<select value={form.workplace_type??"onsite"} onChange={e=>setForm(v=>({...v,workplace_type:e.target.value}))} style={inputStyle}><option value="onsite">On-site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option></select></label>
           {field("experience_min","Minimum experience (years)","number")}{field("experience_max","Maximum experience (years)","number")}{field("openings","Number of openings","number")}
         </>}
+        {["interviews","placements"].includes(module)&&<label style={{display:"grid",gap:6,fontSize:12,marginBottom:14}}>Candidate application<select required value={form.submission_id??""} onChange={e=>setForm(v=>({...v,submission_id:e.target.value}))} style={inputStyle}><option value="">Choose application</option>{submissions.map(s=><option key={s.id} value={s.id}>{s.id.slice(0,8)} · {s.status} · vacancy {s.vacancy_id.slice(0,8)}</option>)}</select></label>}
+        {module==="interviews"&&<>{field("scheduled_at","Interview date and time","datetime-local",true)}<label style={{display:"grid",gap:6,fontSize:12,marginBottom:14}}>Mode<select value={form.mode??"video"} onChange={e=>setForm(v=>({...v,mode:e.target.value}))} style={inputStyle}><option value="video">Video</option><option value="phone">Phone</option><option value="onsite">On-site</option></select></label>{field("location_or_link","Meeting link / venue")}{field("interviewer","Interviewer")}{field("feedback","Notes")}</>}
+        {module==="placements"&&<>{field("joining_date","Joining date","date")}{field("agreed_fee","Agreed recruitment fee (INR)","number")}{field("guarantee_days","Guarantee period (days)","number")}<label style={{display:"grid",gap:6,fontSize:12,marginBottom:14}}>Stage<select value={form.status??"offered"} onChange={e=>setForm(v=>({...v,status:e.target.value}))} style={inputStyle}><option value="offered">Offered</option><option value="accepted">Accepted</option><option value="joined">Joined</option><option value="cancelled">Cancelled</option></select></label>{field("notes","Notes")}</>}
+        {module==="invoices"&&<>{field("invoice_number","Invoice number","text",true)}<label style={{display:"grid",gap:6,fontSize:12,marginBottom:14}}>Employer<select required value={form.employer_id??""} onChange={e=>setForm(v=>({...v,employer_id:e.target.value}))} style={inputStyle}><option value="">Choose employer</option>{employers.map(e=><option key={e.id} value={e.id}>{e.company_name}</option>)}</select></label><label style={{display:"grid",gap:6,fontSize:12,marginBottom:14}}>Placement (optional)<select value={form.placement_id??""} onChange={e=>setForm(v=>({...v,placement_id:e.target.value}))} style={inputStyle}><option value="">Not linked</option>{placements.map(p=><option key={p.id} value={p.id}>{p.id.slice(0,8)} · {p.status}</option>)}</select></label>{field("issue_date","Issue date","date")}{field("due_date","Due date","date",true)}{field("subtotal","Subtotal (before tax)","number",true)}{field("tax_amount","Tax amount","number")}{field("currency","Currency (INR / USD)")}{field("notes","Notes")}</>}
         <button disabled={busy} style={{...primaryButton,width:"100%",marginTop:12,opacity:busy ? 0.6 : 1}}>{busy?"Saving…":"Save record"}</button>
       </form>
     </div>}
