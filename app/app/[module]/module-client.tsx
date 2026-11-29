@@ -111,6 +111,8 @@ export default function ModuleClient({module}:{module:string}) {
   }
 
   const field=(key:string,label:string,type="text",required=false,placeholder="")=><label key={key} style={{display:"grid",gap:6,fontSize:12,color:"#485568",marginBottom:14}}>{label}<input required={required} type={type} placeholder={placeholder} value={form[key]??""} onChange={e=>setForm(v=>({...v,[key]:e.target.value}))} style={inputStyle}/></label>;
+  async function changeStatus(row:Row,value:string){setBusy(true);setError("");try{const {error}=await supabase.from(item.table as any).update({status:value,updated_at:new Date().toISOString()}).eq("id",row.id);if(error)throw error;await load();}catch(err){setError(err instanceof Error?err.message:"Could not update status.");}finally{setBusy(false)}}
+
 
   return <main style={{minHeight:"100vh",background:"#f4f5f7",fontFamily:"Arial,sans-serif",color:"#17243a"}}>
     <header style={{background:"#101d32",color:"#fff",padding:"20px 5%",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
@@ -131,7 +133,7 @@ export default function ModuleClient({module}:{module:string}) {
       <div style={{background:"#fff",border:"1px solid #e3e7ec",borderRadius:12,overflowX:"auto"}}>
         {loading?<p style={{padding:24,color:"#687386"}}>Loading records…</p>:<table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
           <thead><tr>{item.labels.map(label=><th key={label} style={thStyle}>{label}</th>)}</tr></thead>
-          <tbody>{filtered.map((row,i)=><tr key={row.id ?? i}>{item.columns.map(key=><td key={key} style={tdStyle}>{key==="total"||key==="agreed_fee"?Number(row[key]??0).toLocaleString("en-IN",{style:"currency",currency:row.currency||"INR"}):String(row[key]??"—")}</td>)}</tr>)}</tbody>
+          <tbody>{filtered.map((row,i)=><tr key={row.id ?? i}>{item.columns.map(key=><td key={key} style={tdStyle}>{key==="status"&&["interviews","placements","invoices"].includes(module)?<select aria-label={"Update status for "+row.id} disabled={busy} value={row.status} onChange={e=>void changeStatus(row,e.target.value)} style={{...inputStyle,minWidth:130,padding:7}}>{(module==="interviews"?["scheduled","completed","cancelled","rescheduled","no_show"]:module==="placements"?["offered","accepted","joined","replaced","cancelled"]:["draft","sent","part_paid","paid","overdue","cancelled"]).map(s=><option key={s} value={s}>{s.replaceAll("_"," ")}</option>)}</select>:key==="total"||key==="agreed_fee"?Number(row[key]??0).toLocaleString("en-IN",{style:"currency",currency:row.currency||"INR"}):String(row[key]??"—")}</td>)}</tr>)}</tbody>
         </table>}
         {!loading&&filtered.length===0&&<p style={{padding:24,color:"#687386",fontSize:13}}>No records found. Add your first verified record to begin.</p>}
       </div>
