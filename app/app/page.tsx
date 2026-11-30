@@ -20,7 +20,7 @@ export default async function StaffDashboard() {
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) redirect("/login?setup=required");
 
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll: () => cookieStore.getAll(),
