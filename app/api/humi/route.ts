@@ -52,7 +52,7 @@ export async function POST(request: Request) {
 
   try {
     const result = streamText({
-      model: process.env.HUMI_AI_MODEL || "openai/gpt-4.1-mini",
+      model: process.env.HUMI_AI_MODEL || "openai/gpt-6-astra",
       system: SYSTEM_PROMPT,
       messages,
       maxOutputTokens: 700,
