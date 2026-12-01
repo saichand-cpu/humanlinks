@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 
 const modules = [
+  { label: "Humi AI assistant", href: "/humi", detail: "Ask questions about candidates, employers, jobs and platform workflows" },
   { label: "Verification & publishing", href: "/app/review", detail: "Approve employers and publish reviewed vacancies" },
   { label: "Candidates", href: "/app/candidates", detail: "Consented candidate profiles and resume records" },
   { label: "Employers", href: "/app/employers", detail: "Verified client accounts and contacts" },
